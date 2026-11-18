@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PowerIPScanner</title>
+  <style>
+    :root{font-family:Inter,system-ui,sans-serif;color:#eaf3ff;background:#07111e}body{margin:0}header{display:flex;align-items:center;gap:14px;padding:18px 24px;background:#0d1c2e;border-bottom:1px solid #20344b}header img{width:42px;height:42px}.brand{font-size:22px;font-weight:750}.sub{color:#86a4c4;font-size:13px}.wrap{padding:24px;max-width:1300px;margin:auto}.bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}input,select,button{border:1px solid #28425f;background:#10243a;color:#eaf3ff;border-radius:8px;padding:10px 12px}input{min-width:180px}button{background:#1769aa;cursor:pointer;font-weight:650}button:hover{background:#2082cb}.stats{display:flex;gap:12px;margin:14px 0}.card{background:#0d1c2e;border:1px solid #20344b;border-radius:10px;padding:12px 16px}.online{color:#59d98e}.offline{color:#8294a8}table{width:100%;border-collapse:collapse;background:#0d1c2e;border-radius:10px;overflow:hidden}th,td{text-align:left;padding:10px;border-bottom:1px solid #1d3249}th{color:#86a4c4}.pill{padding:3px 8px;border-radius:999px;background:#152d45}.error{color:#ff8c8c}#busy{display:none;color:#ffd166}
+  </style>
+</head>
+<body>
+<header><img src="/icon.svg" alt="PIPS"><div><div class="brand">PowerIPScanner <span class="sub">PIPS</span></div><div class="sub">Network discovery and active-device monitor</div></div></header>
+<main class="wrap">
+  <div class="bar"><input id="network" value="192.168.1.0/24"><input id="ports" value="22,80,443,445,3389,8123"><button onclick="scan()">Сканировать</button><select id="filter" onchange="draw()"><option value="all">Все</option><option value="online">Online</option><option value="offline">Offline</option><option value="selected">Выбранные</option></select><button onclick="download('json')">JSON</button><button onclick="download('csv')">CSV</button><span id="busy">Сканирование…</span></div>
+  <div id="message" class="error"></div><div id="stats" class="stats"></div>
+  <table><thead><tr><th></th><th>IP</th><th>Статус</th><th>Hostname</th><th>MAC</th><th>TCP</th><th>Задержка</th></tr></thead><tbody id="hosts"></tbody></table>
+</main>
+<script>
+let snapshot={hosts:[]};
+async function scan(){document.querySelector('#busy').style.display='inline';document.querySelector('#message').textContent='';try{let r=await fetch('/api/v1/scan',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({network:network.value,ports:ports.value})});let j=await r.json();if(!r.ok)throw new Error(j.error||r.statusText);snapshot=j;draw()}catch(e){message.textContent=e.message}finally{document.querySelector('#busy').style.display='none'}}
+function draw(){let f=filter.value, rows=snapshot.hosts.filter(h=>f==='all'||(f==='selected'?h.selected:h.status===f));hosts.innerHTML=rows.map(h=>`<tr><td><input type="checkbox" onchange="toggle('${h.ip}',this.checked)" ${h.selected?'checked':''}></td><td>${h.ip}</td><td><span class="pill ${h.status}">${h.status}</span></td><td>${h.hostname||''}</td><td>${h.mac||''}</td><td>${(h.open_tcp||[]).join(', ')}</td><td>${h.latency_ms||''}</td></tr>`).join('');let on=snapshot.hosts.filter(h=>h.status==='online').length;let chosen=snapshot.hosts.filter(h=>h.selected).length;stats.innerHTML=`<div class="card">Всего: ${snapshot.hosts.length}</div><div class="card online">Online: ${on}</div><div class="card offline">Offline: ${snapshot.hosts.length-on}</div><div class="card">Выбрано: ${chosen}</div>`}
+function toggle(ip,checked){let h=snapshot.hosts.find(x=>x.ip===ip);if(h)h.selected=checked;draw()}
+function download(format){let f=filter.value,status=(f==='online'||f==='offline')?f:'all',ips=f==='selected'?snapshot.hosts.filter(h=>h.selected).map(h=>h.ip).join(','):'';location.href=`/api/v1/export?format=${format}&status=${status}&ips=${encodeURIComponent(ips)}`}
+draw();
+</script>
+</body></html>
