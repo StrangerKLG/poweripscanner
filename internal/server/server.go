@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/StrangerKLG/poweripscanner/internal/adapters"
 	"github.com/StrangerKLG/poweripscanner/internal/exporter"
 	"github.com/StrangerKLG/poweripscanner/internal/filter"
 	"github.com/StrangerKLG/poweripscanner/internal/inventory"
@@ -31,10 +32,35 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/scan", s.scan)
 	mux.HandleFunc("GET /api/v1/results", s.results)
 	mux.HandleFunc("GET /api/v1/export", s.export)
+	mux.HandleFunc("GET /api/v1/adapters", s.adapters)
+	mux.HandleFunc("POST /api/v1/ping", s.ping)
 	mux.HandleFunc("GET /api/v1/health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "name": "PowerIPScanner"})
 	})
 	return mux
+}
+
+func (s *Server) adapters(w http.ResponseWriter, _ *http.Request) {
+	networks, err := adapters.List()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, networks)
+}
+
+func (s *Server) ping(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		IP string `json:"ip"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
+	defer cancel()
+	output, err := scanner.Ping(ctx, request.IP)
+	writeJSON(w, http.StatusOK, map[string]any{"ip": request.IP, "success": err == nil, "output": output})
 }
 
 func (s *Server) Run() error {

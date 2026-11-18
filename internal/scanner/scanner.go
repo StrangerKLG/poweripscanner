@@ -127,6 +127,19 @@ func ping(ctx context.Context, ip string) bool {
 	return exec.CommandContext(ctx, "ping", args...).Run() == nil
 }
 
+func Ping(ctx context.Context, address string) (string, error) {
+	ip := net.ParseIP(address)
+	if ip == nil {
+		return "", fmt.Errorf("invalid IP address %q", address)
+	}
+	args := []string{"-c", "4", "-W", "2", ip.String()}
+	if runtime.GOOS == "windows" {
+		args = []string{"-n", "4", "-w", "2000", ip.String()}
+	}
+	output, err := exec.CommandContext(ctx, "ping", args...).CombinedOutput()
+	return string(output), err
+}
+
 func neighborMAC(ip string) string {
 	if runtime.GOOS != "linux" {
 		return ""
