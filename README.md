@@ -34,10 +34,12 @@ Open <http://127.0.0.1:7070> for the web interface.
 ## Tray
 
 ```bash
-./bin/pips-tray
+./bin/pips serve --listen 127.0.0.1:7070 --data-dir data
+./bin/pips-tray --url http://127.0.0.1:7070
 ```
 
 The Linux tray uses the standard StatusNotifierItem D-Bus protocol. It requires a graphical session with a compatible tray watcher (KDE Plasma and most AppIndicator-enabled desktops). Activating the icon opens the local web UI.
+The tray is only a desktop client; the web/API process should run separately (for example as a systemd service).
 
 ## Safety and limitations
 

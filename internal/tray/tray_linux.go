@@ -26,6 +26,12 @@ func (i *item) Scroll(_ int32, _ string) *dbus.Error     { return nil }
 
 type properties struct{ iconPath string }
 
+type iconPixmap struct {
+	Width  int32
+	Height int32
+	Bytes  []byte
+}
+
 func (p *properties) Get(iface, property string) (dbus.Variant, *dbus.Error) {
 	if iface != "org.kde.StatusNotifierItem" {
 		return dbus.Variant{}, dbus.MakeFailedError(fmt.Errorf("unknown interface %s", iface))
@@ -53,9 +59,9 @@ func (p *properties) Set(_, _ string, _ dbus.Variant) *dbus.Error {
 func (p *properties) values() map[string]any {
 	return map[string]any{"Category": "ApplicationStatus", "Id": "pips", "Title": "PowerIPScanner", "Status": "Active", "WindowId": uint32(0), "IconName": "pips", "IconThemePath": p.iconPath, "ToolTip": struct {
 		IconName           string
-		IconPixmap         []struct{}
+		IconPixmap         []iconPixmap
 		Title, Description string
-	}{"pips", nil, "PowerIPScanner", "Network scanner is running"}, "ItemIsMenu": false}
+	}{"pips", []iconPixmap{}, "PowerIPScanner", "Network scanner is running"}, "ItemIsMenu": false}
 }
 
 func Run(url string) error {

@@ -1,0 +1,13 @@
+[Unit]
+Description=PowerIPScanner tray icon
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/opt/pips/pips-tray --url http://127.0.0.1:7070
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

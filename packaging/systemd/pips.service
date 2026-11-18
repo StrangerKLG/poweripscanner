@@ -1,0 +1,20 @@
+[Unit]
+Description=PowerIPScanner local web and API service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pips
+Group=pips
+ExecStart=/opt/pips/pips serve --listen 127.0.0.1:7070 --data-dir /var/lib/pips
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/pips
+
+[Install]
+WantedBy=multi-user.target

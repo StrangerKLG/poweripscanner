@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=PowerIPScanner
+Comment=PowerIPScanner system tray client
+Exec=/opt/pips/pips-tray --url http://127.0.0.1:7070
+Icon=pips
+Terminal=false
+Hidden=true
+X-KDE-autostart-after=panel
+X-KDE-StartupNotify=false
