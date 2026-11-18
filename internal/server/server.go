@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -34,10 +35,25 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/export", s.export)
 	mux.HandleFunc("GET /api/v1/adapters", s.adapters)
 	mux.HandleFunc("POST /api/v1/ping", s.ping)
+	mux.HandleFunc("POST /api/v1/ping-once", s.pingOnce)
+	mux.HandleFunc("GET /api/v1/ping-stream", s.pingStream)
 	mux.HandleFunc("GET /api/v1/health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "name": "PowerIPScanner"})
 	})
 	return mux
+}
+
+func decodeIP(r *http.Request) (string, error) {
+	var request struct {
+		IP string `json:"ip"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		return "", err
+	}
+	if ip := strings.TrimSpace(request.IP); ip != "" {
+		return ip, nil
+	}
+	return "", fmt.Errorf("IP address is required")
 }
 
 func (s *Server) adapters(w http.ResponseWriter, _ *http.Request) {
@@ -50,17 +66,61 @@ func (s *Server) adapters(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) ping(w http.ResponseWriter, r *http.Request) {
-	var request struct {
-		IP string `json:"ip"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+	ip, err := decodeIP(r)
+	if err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 12*time.Second)
 	defer cancel()
-	output, err := scanner.Ping(ctx, request.IP)
-	writeJSON(w, http.StatusOK, map[string]any{"ip": request.IP, "success": err == nil, "output": output})
+	output, err := scanner.Ping(ctx, ip)
+	writeJSON(w, http.StatusOK, map[string]any{"ip": ip, "success": err == nil, "output": output})
+}
+
+func (s *Server) pingOnce(w http.ResponseWriter, r *http.Request) {
+	ip, err := decodeIP(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	elapsed, output, pingErr := scanner.PingOnce(ctx, ip)
+	writeJSON(w, http.StatusOK, map[string]any{"ip": ip, "success": pingErr == nil, "latency_ms": elapsed.Milliseconds(), "output": output})
+}
+
+func (s *Server) pingStream(w http.ResponseWriter, r *http.Request) {
+	ip := strings.TrimSpace(r.URL.Query().Get("ip"))
+	if net.ParseIP(ip) == nil {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("invalid IP address %q", ip))
+		return
+	}
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		writeError(w, http.StatusInternalServerError, fmt.Errorf("streaming is unavailable"))
+		return
+	}
+	w.Header().Set("content-type", "text/event-stream; charset=utf-8")
+	w.Header().Set("cache-control", "no-cache")
+	w.Header().Set("x-accel-buffering", "no")
+	encoder := json.NewEncoder(w)
+	for sequence := 1; ; sequence++ {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		elapsed, output, pingErr := scanner.PingOnce(ctx, ip)
+		cancel()
+		payload := map[string]any{"sequence": sequence, "success": pingErr == nil, "latency_ms": elapsed.Milliseconds(), "output": strings.TrimSpace(output), "time": time.Now().Format("15:04:05")}
+		fmt.Fprint(w, "data: ")
+		if err := encoder.Encode(payload); err != nil {
+			return
+		}
+		fmt.Fprint(w, "\n")
+		flusher.Flush()
+		select {
+		case <-r.Context().Done():
+			return
+		case <-time.After(time.Second):
+		}
+	}
 }
 
 func (s *Server) Run() error {

@@ -140,6 +140,20 @@ func Ping(ctx context.Context, address string) (string, error) {
 	return string(output), err
 }
 
+func PingOnce(ctx context.Context, address string) (time.Duration, string, error) {
+	ip := net.ParseIP(address)
+	if ip == nil {
+		return 0, "", fmt.Errorf("invalid IP address %q", address)
+	}
+	args := []string{"-c", "1", "-W", "1", ip.String()}
+	if runtime.GOOS == "windows" {
+		args = []string{"-n", "1", "-w", "1000", ip.String()}
+	}
+	started := time.Now()
+	output, err := exec.CommandContext(ctx, "ping", args...).CombinedOutput()
+	return time.Since(started), string(output), err
+}
+
 func neighborMAC(ip string) string {
 	if runtime.GOOS != "linux" {
 		return ""
