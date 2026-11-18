@@ -17,9 +17,17 @@ const (
 	objectPath  = dbus.ObjectPath("/StatusNotifierItem")
 )
 
-type item struct{ url string }
+type item struct {
+	url    string
+	opener func(string) error
+}
 
-func (i *item) Activate(_, _ int32) *dbus.Error          { return dbus.MakeFailedError(openBrowser(i.url)) }
+func (i *item) Activate(_, _ int32) *dbus.Error {
+	if err := i.opener(i.url); err != nil {
+		return dbus.MakeFailedError(err)
+	}
+	return nil
+}
 func (i *item) SecondaryActivate(_, _ int32) *dbus.Error { return i.Activate(0, 0) }
 func (i *item) ContextMenu(_, _ int32) *dbus.Error       { return i.Activate(0, 0) }
 func (i *item) Scroll(_ int32, _ string) *dbus.Error     { return nil }
@@ -81,7 +89,7 @@ func Run(url string) error {
 	if err != nil {
 		return err
 	}
-	if err := conn.Export(&item{url: url}, objectPath, "org.kde.StatusNotifierItem"); err != nil {
+	if err := conn.Export(&item{url: url, opener: openBrowser}, objectPath, "org.kde.StatusNotifierItem"); err != nil {
 		return err
 	}
 	if err := conn.Export(&properties{iconPath: iconPath}, objectPath, "org.freedesktop.DBus.Properties"); err != nil {
