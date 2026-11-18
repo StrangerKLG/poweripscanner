@@ -74,5 +74,5 @@ func isWired(name string) bool {
 
 func isWireless(name string) bool {
 	name = strings.ToLower(name)
-	return strings.HasPrefix(name, "wl") || strings.HasPrefix(name, "wifi")
+	return strings.HasPrefix(name, "wl") || strings.HasPrefix(name, "wifi") || strings.HasPrefix(name, "wi-fi") || strings.Contains(name, "wireless")
 }

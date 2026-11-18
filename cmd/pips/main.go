@@ -13,6 +13,7 @@ import (
 	"github.com/StrangerKLG/poweripscanner/internal/monitor"
 	"github.com/StrangerKLG/poweripscanner/internal/scanner"
 	"github.com/StrangerKLG/poweripscanner/internal/server"
+	"github.com/StrangerKLG/poweripscanner/internal/winservice"
 )
 
 func main() {
@@ -27,6 +28,8 @@ func main() {
 		serve(os.Args[2:])
 	case "diff":
 		diff(os.Args[2:])
+	case "service":
+		fatal(winservice.Run())
 	default:
 		usage()
 		os.Exit(2)
@@ -90,7 +93,7 @@ func diff(args []string) {
 	fatal(exporter.ValueJSON(os.Stdout, monitor.Compare(before, after)))
 }
 
-func usage() { fmt.Fprintln(os.Stderr, "Usage: pips scan|serve|diff [options]") }
+func usage() { fmt.Fprintln(os.Stderr, "Usage: pips scan|serve|diff|service [options]") }
 func fatal(err error) {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "pips:", err)

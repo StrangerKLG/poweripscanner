@@ -23,3 +23,14 @@ func TestPriority(t *testing.T) {
 		t.Fatal("wireless network should be preferred over virtual/other")
 	}
 }
+
+func TestWindowsInterfaceNames(t *testing.T) {
+	if !isWired("Ethernet") {
+		t.Fatal("Windows Ethernet adapter should be wired")
+	}
+	for _, name := range []string{"Wi-Fi", "WiFi", "Wireless Network Connection"} {
+		if !isWireless(name) {
+			t.Fatalf("%s should be wireless", name)
+		}
+	}
+}

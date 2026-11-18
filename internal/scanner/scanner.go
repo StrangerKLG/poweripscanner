@@ -155,17 +155,31 @@ func PingOnce(ctx context.Context, address string) (time.Duration, string, error
 }
 
 func neighborMAC(ip string) string {
-	if runtime.GOOS != "linux" {
+	var out []byte
+	var err error
+	switch runtime.GOOS {
+	case "linux":
+		out, err = exec.Command("ip", "neigh", "show", ip).Output()
+	case "windows":
+		out, err = exec.Command("arp", "-a", ip).Output()
+	default:
 		return ""
 	}
-	out, err := exec.Command("ip", "neigh", "show", ip).Output()
 	if err != nil {
 		return ""
 	}
-	fields := strings.Fields(string(out))
+	return parseNeighborMAC(string(out))
+}
+
+func parseNeighborMAC(output string) string {
+	fields := strings.Fields(output)
 	for i, field := range fields {
 		if field == "lladdr" && i+1 < len(fields) {
 			return fields[i+1]
+		}
+		candidate := strings.ReplaceAll(field, "-", ":")
+		if mac, err := net.ParseMAC(candidate); err == nil && len(mac) == 6 {
+			return strings.ToLower(mac.String())
 		}
 	}
 	return ""
